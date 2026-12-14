@@ -41,13 +41,17 @@ def analyze(video, hand="R", save=False):
     from ultralytics import YOLO  # slow import, keep out of tests
 
     model = YOLO("yolo11n-pose.pt")
-    kpts, rows = {}, []
+    kpts, rows, last = {}, [], None
     for i, r in enumerate(model(video, stream=True, verbose=False, save=save)):
         if r.boxes is None or len(r.boxes) == 0:
             continue
-        # ponytail: shooter = biggest person in frame; breaks with a closer defender/teammate. Add tracking IDs if that happens.
-        areas = (r.boxes.xywh[:, 2] * r.boxes.xywh[:, 3]).cpu().numpy()
-        kpts[i] = r.keypoints.xy[int(areas.argmax())].cpu().numpy()
+        centers = r.boxes.xywh[:, :2].cpu().numpy()
+        # shooter: most confident person in the first frame, then whoever is nearest to the shooter's last spot
+        # (posters/wall art/crowd get detected as people too, so "biggest" or "most confident each frame" both flicker).
+        # ponytail: breaks if someone walks right through the shooter; switch to model.track() IDs if that happens.
+        j = int(r.boxes.conf.argmax()) if last is None else int(np.linalg.norm(centers - last, axis=1).argmin())
+        last = centers[j]
+        kpts[i] = r.keypoints.xy[j].cpu().numpy()
         rows.append(frame_row(i, kpts[i], hand))
     if not rows:
         raise SystemExit("no person detected")
