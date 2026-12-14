@@ -10,6 +10,20 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 
 Writes `out/shot01.csv` (per-frame angles). With `--save`, it also writes an annotated video to `runs/`.
 
+## Social clips
+
+```
+.venv/Scripts/python.exe clip.py data/shot01_make.mp4 --prob 0.73 --ref ref.json
+```
+
+Writes `out/shot01_make_social.mp4`. It's vertical 9:16, cropped around you, and encoded as H.264 that Instagram and TikTok accept. It shows:
+- a skeleton with the shooting arm highlighted, and a wrist trail (the flick)
+- a 0.8 s freeze on release, with elbow, knee and shoulder angles
+- a make-probability bar (`--prob`; this will come from the trained model)
+- a form-break callout: the joint furthest off your own makes turns red, with a caption saying how far off it is (`--ref`)
+
+Build `ref.json` from your makes: run `shotform.py` on each `*_make` clip, then `clip.py --build-ref out/`.
+
 ## Filming guide
 
 - **Side view, shooting-arm side**, perpendicular to the shot, about 4–6 m away. Get your whole body in frame, feet to ball at release.
@@ -24,4 +38,5 @@ Writes `out/shot01.csv` (per-frame angles). With `--save`, it also writes an ann
 1. ✅ Pose → angles → release estimate
 2. Sequence features per shot (dip depth, elbow path, release timing)
 3. PyTorch classifier: make/miss from form, so you can see which features matter
-4. Demo GIF + write-up
+4. ✅ Social clip renderer (`clip.py`)
+5. Demo GIF + write-up

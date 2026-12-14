@@ -31,6 +31,29 @@ def frame_row(i, xy, hand):
     }
 
 
+def release(rows):
+    # ponytail: release = frame with highest wrist; fine for single-shot clips, need a real detector for full-game footage.
+    return min(rows, key=lambda r: r["wrist_y"])
+
+
+def analyze(video, hand="R", save=False):
+    """Returns ({frame: keypoints xy (17,2)}, rows of angles)."""
+    from ultralytics import YOLO  # slow import, keep out of tests
+
+    model = YOLO("yolo11n-pose.pt")
+    kpts, rows = {}, []
+    for i, r in enumerate(model(video, stream=True, verbose=False, save=save)):
+        if r.boxes is None or len(r.boxes) == 0:
+            continue
+        # ponytail: shooter = biggest person in frame; breaks with a closer defender/teammate. Add tracking IDs if that happens.
+        areas = (r.boxes.xywh[:, 2] * r.boxes.xywh[:, 3]).cpu().numpy()
+        kpts[i] = r.keypoints.xy[int(areas.argmax())].cpu().numpy()
+        rows.append(frame_row(i, kpts[i], hand))
+    if not rows:
+        raise SystemExit("no person detected")
+    return kpts, rows
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("video")
@@ -38,20 +61,7 @@ def main():
     p.add_argument("--save", action="store_true", help="also write annotated video to runs/")
     args = p.parse_args()
 
-    from ultralytics import YOLO  # slow import, keep out of tests
-
-    model = YOLO("yolo11n-pose.pt")
-    rows = []
-    for i, r in enumerate(model(args.video, stream=True, verbose=False, save=args.save)):
-        if r.boxes is None or len(r.boxes) == 0:
-            continue
-        # ponytail: shooter = biggest person in frame; breaks with a closer defender/teammate. Add tracking IDs if that happens.
-        areas = (r.boxes.xywh[:, 2] * r.boxes.xywh[:, 3]).cpu().numpy()
-        xy = r.keypoints.xy[int(areas.argmax())].cpu().numpy()
-        rows.append(frame_row(i, xy, args.hand))
-
-    if not rows:
-        raise SystemExit("no person detected")
+    _, rows = analyze(args.video, args.hand, args.save)
 
     out = Path("out") / (Path(args.video).stem + ".csv")
     out.parent.mkdir(exist_ok=True)
@@ -60,8 +70,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
 
-    # ponytail: release = frame with highest wrist; fine for single-shot clips, need a real detector for full-game footage.
-    rel = min(rows, key=lambda r: r["wrist_y"])
+    rel = release(rows)
     print(f"{len(rows)} frames -> {out}")
     print(f"release ~frame {rel['frame']}: elbow {rel['elbow']}°, shoulder {rel['shoulder']}°, knee {rel['knee']}°")
 
