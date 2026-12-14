@@ -1,0 +1,70 @@
+"""Shot form v0: shot video -> per-frame joint angles (CSV) + release-frame guess.
+
+usage: python shotform.py clip.mp4 [--hand L] [--save]
+"""
+import argparse
+import csv
+from pathlib import Path
+
+import numpy as np
+
+# COCO-17 keypoints: shoulder, elbow, wrist, hip, knee, ankle
+JOINTS = {"R": (6, 8, 10, 12, 14, 16), "L": (5, 7, 9, 11, 13, 15)}
+
+
+def angle(a, b, c):
+    """Angle at b (degrees) formed by points a-b-c."""
+    ba, bc = np.asarray(a) - b, np.asarray(c) - b
+    cos = ba @ bc / (np.linalg.norm(ba) * np.linalg.norm(bc) + 1e-9)
+    return float(np.degrees(np.arccos(np.clip(cos, -1, 1))))
+
+
+def frame_row(i, xy, hand):
+    sh, el, wr, hip, kn, an = (xy[j] for j in JOINTS[hand])
+    return {
+        "frame": i,
+        "elbow": round(angle(sh, el, wr), 1),
+        "shoulder": round(angle(hip, sh, el), 1),  # arm raise vs torso
+        "knee": round(angle(hip, kn, an), 1),
+        "hip": round(angle(sh, hip, kn), 1),
+        "wrist_y": round(float(wr[1]), 1),  # pixels, smaller = higher
+    }
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("video")
+    p.add_argument("--hand", default="R", choices=["R", "L"])
+    p.add_argument("--save", action="store_true", help="also write annotated video to runs/")
+    args = p.parse_args()
+
+    from ultralytics import YOLO  # slow import, keep out of tests
+
+    model = YOLO("yolo11n-pose.pt")
+    rows = []
+    for i, r in enumerate(model(args.video, stream=True, verbose=False, save=args.save)):
+        if r.boxes is None or len(r.boxes) == 0:
+            continue
+        # ponytail: shooter = biggest person in frame; breaks with a closer defender/teammate. Add tracking IDs if that happens.
+        areas = (r.boxes.xywh[:, 2] * r.boxes.xywh[:, 3]).cpu().numpy()
+        xy = r.keypoints.xy[int(areas.argmax())].cpu().numpy()
+        rows.append(frame_row(i, xy, args.hand))
+
+    if not rows:
+        raise SystemExit("no person detected")
+
+    out = Path("out") / (Path(args.video).stem + ".csv")
+    out.parent.mkdir(exist_ok=True)
+    with out.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
+
+    # ponytail: release = frame with highest wrist; fine for single-shot clips, need a real detector for full-game footage.
+    rel = min(rows, key=lambda r: r["wrist_y"])
+    print(f"{len(rows)} frames -> {out}")
+    print(f"release ~frame {rel['frame']}: elbow {rel['elbow']}°, shoulder {rel['shoulder']}°, knee {rel['knee']}°")
+
+
+if __name__ == "__main__":
+    main()
