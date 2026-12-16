@@ -6,6 +6,7 @@ import argparse
 import csv
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 # COCO-17 keypoints: shoulder, elbow, wrist, hip, knee, ankle
@@ -31,9 +32,12 @@ def frame_row(i, xy, hand):
     }
 
 
-def release(rows):
-    # ponytail: release = frame with highest wrist; fine for single-shot clips, need a real detector for full-game footage.
-    return min(rows, key=lambda r: r["wrist_y"])
+def release(rows, fps=120):
+    """Highest wrist is the set point (arm straight up, ball still in hand); the ball leaves as the arm
+    snaps forward, so release = most extended elbow in the 0.2 s after it."""
+    # ponytail: elbow-extension proxy for ball release; real fix is detecting the ball leaving the hand.
+    i = min(range(len(rows)), key=lambda k: rows[k]["wrist_y"])
+    return max(rows[i:i + max(1, int(0.2 * fps))], key=lambda r: r["elbow"])
 
 
 def analyze(video, hand="R", save=False):
@@ -66,6 +70,7 @@ def main():
     args = p.parse_args()
 
     _, rows = analyze(args.video, args.hand, args.save)
+    fps = cv2.VideoCapture(args.video).get(cv2.CAP_PROP_FPS) or 120
 
     out = Path("out") / (Path(args.video).stem + ".csv")
     out.parent.mkdir(exist_ok=True)
@@ -74,7 +79,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
 
-    rel = release(rows)
+    rel = release(rows, fps)
     print(f"{len(rows)} frames -> {out}")
     print(f"release ~frame {rel['frame']}: elbow {rel['elbow']}°, shoulder {rel['shoulder']}°, knee {rel['knee']}°")
 

@@ -19,6 +19,20 @@ Writes `out/shot01.csv` (per-frame angles). With `--save`, it also writes an ann
 
 A shot is counted whenever your wrist goes above your nose, and the clip runs from 2 s before that to 1.5 s after. Each `.jpg` shows 3 frames after release so you can call make or miss. Overhead catches also get picked up, so label those `skip`.
 
+## Shot features
+
+```
+.venv/Scripts/python.exe features.py   # shots/*_make.mp4, *_miss.mp4 -> out/features.csv
+```
+
+Each row in `out/features.csv` is one shot:
+- **release** (elbow at full extension just after the wrist tops out): elbow, shoulder, knee and hip angles, plus wrist height in body lengths
+- **dip**: deepest knee bend, and hip angle at that point
+- **set**: most bent elbow before the arm goes up
+- **timing**: seconds from dip to release and from set to release, plus knee and elbow extension speed (deg/s)
+
+The pose model runs once per clip and is cached in `out/pose/`, so re-running only recomputes features.
+
 ## Social clips
 
 ```
@@ -45,7 +59,7 @@ Build `ref.json` from your makes: run `shotform.py` on each `*_make` clip, then 
 ## Roadmap
 
 1. ✅ Pose → angles → release estimate
-2. Sequence features per shot (dip depth, elbow path, release timing)
+2. ✅ Sequence features per shot (`features.py`)
 3. PyTorch classifier: make/miss from form, so you can see which features matter
 4. ✅ Social clip renderer (`clip.py`)
 5. Demo GIF + write-up
