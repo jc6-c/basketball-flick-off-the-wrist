@@ -10,6 +10,15 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 
 Writes `out/shot01.csv` (per-frame angles). With `--save`, it also writes an annotated video to `runs/`.
 
+## Splitting long sessions
+
+```
+.venv/Scripts/python.exe split.py data/IMG_6277.MOV          # -> shots/IMG_6277_s01.mp4 ... + .jpg rim check
+.venv/Scripts/python.exe split.py --apply shots/labels.csv   # after filling label: make / miss / skip
+```
+
+A shot is counted whenever your wrist goes above your nose, and the clip runs from 2 s before that to 1.5 s after. Each `.jpg` shows 3 frames after release so you can call make or miss. Overhead catches also get picked up, so label those `skip`.
+
 ## Social clips
 
 ```
