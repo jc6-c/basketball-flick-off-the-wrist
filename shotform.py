@@ -40,7 +40,7 @@ def analyze(video, hand="R", save=False):
     """Returns ({frame: keypoints xy (17,2)}, rows of angles)."""
     from ultralytics import YOLO  # slow import, keep out of tests
 
-    model = YOLO("yolo11n-pose.pt")
+    model = YOLO("yolo11x-pose.pt")
     kpts, rows, last = {}, [], None
     for i, r in enumerate(model(video, stream=True, verbose=False, save=save)):
         if r.boxes is None or len(r.boxes) == 0:

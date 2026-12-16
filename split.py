@@ -72,6 +72,7 @@ def apply(labels):
     d = Path(labels).parent
     for r in csv.DictReader(Path(labels).open()):
         lab, mp4 = r["label"].strip().lower(), d / r["file"]
+        lab = "skip" if lab == "n/a" else lab
         if lab not in ("make", "miss", "skip") or not mp4.exists():
             continue
         if lab == "skip":
