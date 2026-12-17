@@ -33,6 +33,22 @@ Each row in `out/features.csv` is one shot:
 
 The pose model runs once per clip and is cached in `out/pose/`, so re-running only recomputes features.
 
+## Ball flight
+
+```
+.venv/Scripts/python.exe ball.py      # needs out/features.csv -> out/ball.csv
+```
+
+YOLO11x finds the ball in every frame after release, and the tracker follows it along its arc. The rim is located from its red bracket in a median background frame. Pixels per meter come from gravity, one value per session. Per shot you get where the ball crosses rim height (+ = long), launch angle and speed, arc height above the rim, and entry angle, plus the same launch numbers from only the first 0.3 s of flight. The camera is closer to you than to the hoop, so offsets carry a constant per-camera bias: compare them against your makes, not against zero. Only short vs long is visible from the side; left vs right needs a front camera.
+
+## Make probability
+
+```
+.venv/Scripts/python.exe predict.py   # -> out/predictions.csv
+```
+
+Logistic regression (PyTorch) compares feature sets, each scored by repeated 5-fold cross-validation so no shot is scored by a model that saw it. On the Dec 16 sessions, form alone scored AUC 0.45 (no signal). Distance from your usual landing spot scored 0.79. The first 0.3 s of flight doesn't predict the result yet; the score only climbs once the ball is past its peak.
+
 ## Social clips
 
 ```
@@ -60,6 +76,6 @@ Build `ref.json` from your makes: run `shotform.py` on each `*_make` clip, then 
 
 1. ✅ Pose → angles → release estimate
 2. ✅ Sequence features per shot (`features.py`)
-3. PyTorch classifier: make/miss from form, so you can see which features matter
+3. ✅ PyTorch classifier (`predict.py`) plus ball tracking (`ball.py`)
 4. ✅ Social clip renderer (`clip.py`)
 5. Demo GIF + write-up

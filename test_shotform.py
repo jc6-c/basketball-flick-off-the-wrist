@@ -57,3 +57,30 @@ print("meter ok")
 ang2 = {**ang, "knee": lerp([(0, 170), (1.0, 115), (1.3, 150), (1.7, 125), (2.05, 175), (3.5, 175)])}
 assert features(t, ang2, height)["dip_t"] == 1.7
 print("catch dip ok")
+
+
+from predict import auc, cv_probs
+assert auc(np.array([.9, .8, .2]), np.array([1, 1, 0])) == 1.0
+rng = np.random.default_rng(1)
+Xs = rng.normal(size=(80, 3)); ys = (Xs[:, 0] > 0).astype(float)  # feature 0 decides make/miss
+assert auc(cv_probs(Xs, ys, repeats=2), ys) > 0.9
+print("predict ok")
+
+
+from ball import flight, scale
+def fake_shot(speed, ppm=200.0, fps=120.0, ang=50.0):
+    """Perfect ballistic arc from (1500, 450) toward a rim bracket at x=200."""
+    tt = np.arange(0, 1.4, 1 / fps)
+    a = np.radians(ang)
+    xs = 1500 - speed * np.cos(a) * ppm * tt
+    ys = 450 - speed * np.sin(a) * ppm * tt + 0.5 * 9.81 * ppm * tt ** 2
+    keep = ys < 1080
+    return np.c_[tt[keep] * fps, xs[keep], ys[keep], np.full(keep.sum(), 48.0)], fps
+rim_box = np.array([200, 330, 40, 40])
+pts, fps = fake_shot(7.0)
+assert abs(scale(pts, fps, rim_box, 0.0) - 200) < 1  # gravity recovers px/m
+fb = flight(pts, fps, rim_box, 0.0, 200.0)
+assert abs(fb["launch_angle"] - 50) < 0.1 and abs(fb["launch_speed"] - 7) < 0.01 and abs(fb["g_check"] - 9.81) < 0.05
+assert abs(fb["early_rim_offset_m"] - fb["rim_offset_m"]) < 0.01  # clean arc: 0.3 s already knows where it lands
+assert flight(*fake_shot(7.3), rim_box, 0.0, 200.0)["rim_offset_m"] > fb["rim_offset_m"]  # harder = longer
+print("ball ok")
